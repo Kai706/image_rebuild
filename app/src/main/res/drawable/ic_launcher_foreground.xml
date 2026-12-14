@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 取景框的两个角，加一面小帆 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M34,46 L34,34 L46,34"
+        android:strokeColor="#FF6B4A"
+        android:strokeWidth="4"
+        android:strokeLineCap="square" />
+    <path
+        android:pathData="M74,62 L74,74 L62,74"
+        android:strokeColor="#FF6B4A"
+        android:strokeWidth="4"
+        android:strokeLineCap="square" />
+    <path
+        android:fillColor="#EDEDEA"
+        android:pathData="M52,42 L52,64 L66,64 Z" />
+    <path
+        android:fillColor="#EDEDEA"
+        android:pathData="M42,67 L70,67 L66,71 L46,71 Z" />
+</vector>
