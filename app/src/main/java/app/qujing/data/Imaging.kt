@@ -11,9 +11,11 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import app.qujing.engine.Crop
 import app.qujing.engine.Pixels
+import app.qujing.engine.Proposal
+import app.qujing.engine.claudeImageSize
 import app.qujing.engine.inscribed
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
@@ -24,6 +26,7 @@ object Imaging {
     /** 分析和屏幕显示用的预览图，最长边不超过这个值。导出时再读原图。 */
     const val PREVIEW_SIDE = 1280
     private const val THUMB_SIDE = 200
+    private const val OPTION_SIDE = 420
     private const val MAX_FULL_SIDE = 8192
     const val ALBUM = "取景"
 
@@ -108,18 +111,39 @@ object Imaging {
         return Bitmap.createScaledBitmap(work, max(1, (work.width * k).roundToInt()), max(1, (work.height * k).roundToInt()), true)
     }
 
-    /** 按裁剪框从原图渲染最终输出。[maxSide] 为 0 表示保持原图分辨率。 */
-    fun renderOutput(full: Bitmap, deg: Float, crop: Crop, maxSide: Int): Bitmap {
+    class ClaudeImage(val jpeg: ByteArray, val width: Int, val height: Int)
+
+    /**
+     * 准备发给 Claude 的图：按 Claude 自己的缩放规则先缩好，它就不会再缩，
+     * 返回的像素坐标可以直接除以这里的宽高换成比例。
+     */
+    fun claudeImage(work: Bitmap): ClaudeImage {
+        val (w, h) = claudeImageSize(work.width, work.height)
+        val sized = if (w == work.width && h == work.height) work else Bitmap.createScaledBitmap(work, w, h, true)
+        val out = ByteArrayOutputStream()
+        sized.compress(Bitmap.CompressFormat.JPEG, 88, out)
+        return ClaudeImage(out.toByteArray(), sized.width, sized.height)
+    }
+
+    /** 一个方案裁出来的小图，给用户挑选时看。 */
+    fun proposalPreview(work: Bitmap, p: Proposal): Bitmap {
+        val x = (p.x * work.width).roundToInt().coerceIn(0, work.width - 1)
+        val y = (p.y * work.height).roundToInt().coerceIn(0, work.height - 1)
+        val w = (p.w * work.width).roundToInt().coerceIn(1, work.width - x)
+        val h = (p.h * work.height).roundToInt().coerceIn(1, work.height - y)
+        val cut = Bitmap.createBitmap(work, x, y, w, h)
+        val k = min(1f, OPTION_SIDE.toFloat() / max(w, h))
+        return if (k < 1f) Bitmap.createScaledBitmap(cut, max(1, (w * k).roundToInt()), max(1, (h * k).roundToInt()), true) else cut
+    }
+
+    /** 按选中的方案从原图渲染最终输出，保持原图分辨率。 */
+    fun renderOutput(full: Bitmap, deg: Float, p: Proposal): Bitmap {
         val ins = inscribed(full.width.toDouble(), full.height.toDouble(), deg.toDouble())
         val rect = RectF(
-            (crop.x * ins.w).toFloat(), (crop.y * ins.h).toFloat(),
-            ((crop.x + crop.w) * ins.w).toFloat(), ((crop.y + crop.h) * ins.h).toFloat(),
+            (p.x * ins.w).toFloat(), (p.y * ins.h).toFloat(),
+            ((p.x + p.w) * ins.w).toFloat(), ((p.y + p.h) * ins.h).toFloat(),
         )
-        var ow = rect.width()
-        var oh = rect.height()
-        val long = max(ow, oh)
-        if (maxSide > 0 && long > maxSide) { ow *= maxSide / long; oh *= maxSide / long }
-        return renderCrop(full, deg, rect, max(1, ow.roundToInt()), max(1, oh.roundToInt()))
+        return renderCrop(full, deg, rect, max(1, rect.width().roundToInt()), max(1, rect.height().roundToInt()))
     }
 
     /** 存成新的 JPG，放进「图片/取景」。不改动原图。 */

@@ -180,4 +180,43 @@ class EngineTest {
         println("street with ai box -> $c")
         assertTrue(c.x <= 0.09 && c.x + c.w >= 0.35)
     }
+
+    @Test fun `images are pre-sized the way Claude resizes them`() {
+        // 这几组数字来自 Claude 文档里的示例
+        assertEquals(924 to 1307, claudeImageSize(1075, 1520))
+        assertEquals(1456 to 819, claudeImageSize(1920, 1080))
+        assertEquals(1269 to 952, claudeImageSize(2000, 1500))
+        assertEquals(1000 to 1000, claudeImageSize(1000, 1000))
+        assertEquals(1456 to 819, claudeImageSize(3840, 2160))
+    }
+
+    @Test fun `pixel boxes from Claude become checked proportions`() {
+        val p = proposalFromPixels(100.0, 50.0, 700.0, 800.0, 1000, 1000, "  竖构图 ", "理由")!!
+        assertEquals(0.1, p.x, 1e-9); assertEquals(0.05, p.y, 1e-9); assertEquals(0.6, p.w, 1e-9); assertEquals(0.75, p.h, 1e-9)
+        assertEquals("竖构图", p.title)
+        // 坐标给反了、超出画面都能纠正；太小的框丢掉
+        val q = proposalFromPixels(1200.0, 900.0, -50.0, 100.0, 1000, 1000, "", "")!!
+        assertEquals(0.0, q.x, 1e-9); assertEquals(1.0, q.w, 1e-9); assertEquals("方案", q.title)
+        assertEquals(null, proposalFromPixels(10.0, 10.0, 60.0, 900.0, 1000, 1000, "细条", ""))
+        assertEquals(null, proposalFromPixels(Double.NaN, 0.0, 500.0, 500.0, 1000, 1000, "坏的", ""))
+        val a = Proposal(0.1, 0.1, 0.5, 0.5, "a", ""); val b = Proposal(0.11, 0.1, 0.5, 0.5, "b", ""); val c = Proposal(0.4, 0.4, 0.5, 0.5, "c", "")
+        assertEquals(listOf("a", "c"), distinctProposals(listOf(a, b, c)).map { it.title })
+    }
+
+    @Test fun `local fallback offers different crops that keep the subject`() {
+        val src = sea(3.4)
+        val an = analyze(pixels(straighten(src, -estimateTilt(pixels(src)).angle)))
+        val list = localProposals(an)
+        println("local proposals: " + list.joinToString { "${it.title} ${"%.2f".format(it.x)},${"%.2f".format(it.y)} ${"%.2f".format(it.w)}x${"%.2f".format(it.h)}" })
+        assertTrue(list.size >= 2)
+        for (p in list) assertTrue("${p.title} 切到了帆船", p.x <= 0.23 && p.x + p.w >= 0.34)
+    }
+
+    @Test fun `version tags compare by their numbers`() {
+        assertTrue(isNewerVersion("v0.2.0", "0.1.9"))
+        assertTrue(isNewerVersion("v1.0", "0.9.9"))
+        assertTrue(isNewerVersion("0.1.1", "0.1"))
+        assertTrue(!isNewerVersion("v0.2.0", "0.2.0"))
+        assertTrue(!isNewerVersion("v0.1.0", "0.2.0"))
+    }
 }

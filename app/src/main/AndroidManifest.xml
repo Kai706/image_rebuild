@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 不申请任何权限：选照片用系统照片选择器，存照片用 MediaStore 写自己的文件 -->
+    <!-- 联网：把照片发给 Claude 出方案，以及从 GitHub 检查和下载更新 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 自动更新：安装下载好的新版 APK；Android 12 起，更新自己时可以免去每次确认 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- 不申请相册权限：选照片用系统照片选择器，存照片用 MediaStore 写自己的文件 -->
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -17,6 +23,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".data.InstallReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

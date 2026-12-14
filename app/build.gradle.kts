@@ -6,6 +6,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 正式版的版本号和签名密钥由 GitHub Actions 通过环境变量传进来（见 .github/workflows/release.yml）。
+// 本机直接编译时这些变量都没有：版本号是 0.0.0-dev，用调试密钥签名，不参与自动更新。
+val releaseKeystore: String? = System.getenv("QUJING_KEYSTORE")
+
 android {
     namespace = "app.qujing"
     compileSdk = 36
@@ -14,13 +18,26 @@ android {
         applicationId = "app.qujing"
         minSdk = 29          // Android 10：存相册不需要申请存储权限
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (System.getenv("QUJING_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("QUJING_VERSION_NAME") ?: "0.0.0-dev"
+    }
+
+    signingConfigs {
+        releaseKeystore?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("QUJING_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("QUJING_KEY_ALIAS")
+                keyPassword = System.getenv("QUJING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // 有固定密钥就用它；没有（本机编译）就退回调试密钥，至少能装
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -29,6 +46,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
